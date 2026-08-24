@@ -1,0 +1,19 @@
+import {auditRetries} from "./src/audit.js";import {formatText} from "./src/format.js";
+const unsafe=`{"case_id":"c1","arm":"alpha","attempt":1,"status":"success"}
+{"case_id":"c1","arm":"alpha","attempt":2,"status":"success"}
+{"case_id":"c1","arm":"beta","attempt":1,"status":"error"}
+{"case_id":"c1","arm":"beta","attempt":2,"status":"success"}
+{"case_id":"c2","arm":"alpha","attempt":1,"status":"error"}
+{"case_id":"c2","arm":"beta","attempt":1,"status":"success"}`;
+const clean=`{"case_id":"c1","arm":"alpha","attempt":1,"status":"success"}
+{"case_id":"c1","arm":"beta","attempt":1,"status":"error"}
+{"case_id":"c1","arm":"beta","attempt":2,"status":"success"}
+{"case_id":"c2","arm":"alpha","attempt":1,"status":"error"}
+{"case_id":"c2","arm":"alpha","attempt":2,"status":"success"}
+{"case_id":"c2","arm":"beta","attempt":1,"status":"success"}`;
+const byId=id=>document.getElementById(id);let current;
+function node(tag,text,className){const item=document.createElement(tag);item.textContent=text;if(className)item.className=className;return item;}
+function download(content,type,name){const blob=new Blob([content],{type}),url=URL.createObjectURL(blob),link=document.createElement("a");link.href=url;link.download=name;link.click();URL.revokeObjectURL(url);}
+function render(report){current=report;const consistent=report.status==="consistent",status=byId("status");status.className=`status ${consistent?"consistent":"violation"}`;byId("status-kicker").textContent=consistent?"Declared policy is consistent":"Policy violations found";byId("status-title").textContent=consistent?"Retry accounting is internally consistent":"The logged opportunities are not equivalent";byId("status-copy").textContent=consistent?"All observed case-arm sequences stop at first success or exhaust the declared cap.":"Resolve structural and policy findings before comparing headline results.";const cards=byId("arm-cards");cards.replaceChildren();for(const arm of report.arms){const card=node("article","","arm-card");card.append(node("p",String(arm.arm),"arm-name"),node("strong",arm.averageAttemptsObserved??"n/a"),node("span","average attempts / observed case"));const list=document.createElement("dl");[["Calls",arm.calls],["Retries",arm.retries],["Error calls",arm.errorCalls],["Successes",`${arm.successes}/${arm.cases}`],["Early stops",arm.earlyStops],["After success",arm.postSuccess]].forEach(([term,value])=>{list.append(node("dt",term),node("dd",value));});card.append(list);cards.append(card);}byId("spread").textContent=report.summary.averageAttemptsSpread??"n/a";const issues=byId("issues");issues.replaceChildren();if(!report.issues.length)issues.append(node("p","No retry-policy violations found.","empty"));for(const item of report.issues){const article=node("article","","issue");article.append(node("span",item.code,"pill"),node("h3",item.message),node("p",`Attempt log · line ${item.line}`));issues.append(article);}byId("hash").textContent=report.fingerprint.sha256;byId("report").hidden=false;status.focus();byId("live").textContent=`Retry audit complete. ${report.summary.policyViolations} violations.`;}
+async function audit(){try{const options={maxAttempts:byId("max-attempts").value};if(byId("arms").value.trim())options.arms=byId("arms").value.trim();render(await auditRetries(byId("log").value,options));}catch(error){byId("live").textContent=`Audit failed: ${error.message}`;window.alert(error.message);}}
+byId("audit").addEventListener("click",audit);byId("clean-sample").addEventListener("click",()=>{byId("log").value=clean;audit();});byId("json").addEventListener("click",()=>current&&download(`${JSON.stringify(current,null,2)}\n`,"application/json","retryparity-report.json"));byId("text").addEventListener("click",()=>current&&download(formatText(current),"text/plain","retryparity-report.txt"));byId("log").value=unsafe;audit();

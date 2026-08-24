@@ -1,0 +1,4 @@
+{
+  "name":"retryparity","version":"0.1.0","description":"Audit retry-policy parity across AI evaluation arms","type":"module","license":"MIT","author":"wedo911","bin":{"retryparity":"src/cli.js"},"files":["src","action.yml","README.md","LICENSE"],"engines":{"node":">=20"},
+  "scripts":{"test":"node --test","check":"node --check src/audit.js && node --check src/cli.js && node --check src/format.js && node --check app.js","audit:deps":"npm audit --omit=dev"}
+}

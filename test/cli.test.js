@@ -1,0 +1,7 @@
+import test from "node:test";import assert from "node:assert/strict";import {mkdtemp,readFile,writeFile} from "node:fs/promises";import {tmpdir} from "node:os";import {join} from "node:path";import {parseArgs,run} from "../src/cli.js";
+const stream=()=>{const chunks=[];return {chunks,write:value=>chunks.push(value)};};const clean='{"case_id":1,"arm":"a","attempt":1,"status":"success"}\n{"case_id":1,"arm":"b","attempt":1,"status":"success"}';
+test("CLI exposes help",()=>assert.deepEqual(parseArgs([]),{help:true}));
+test("CLI parses policy options",()=>assert.deepEqual(parseArgs(["log.jsonl","--max-attempts","2","--arms","a,b","--format","json","--no-fail"]),{input:"log.jsonl",format:"json",noFail:true,maxAttempts:"2",arms:"a,b"}));
+test("CLI rejects unknown formats",()=>assert.throws(()=>parseArgs(["log.jsonl","--format","xml"]),/text, json, or github/u));
+test("CLI returns zero for consistent logs",async()=>{const d=await mkdtemp(join(tmpdir(),"retryparity-")),i=join(d,"log.jsonl"),o=join(d,"report.json");await writeFile(i,clean,"utf8");assert.equal(await run([i,"--format","json","--output",o],{stdout:stream()}),0);assert.equal(JSON.parse(await readFile(o,"utf8")).status,"consistent");});
+test("CLI returns one for policy violations",async()=>{const d=await mkdtemp(join(tmpdir(),"retryparity-")),i=join(d,"log.jsonl"),o=join(d,"report.txt");await writeFile(i,`${clean}\n{"case_id":1,"arm":"a","attempt":2,"status":"success"}`,"utf8");assert.equal(await run([i,"--output",o],{stdout:stream()}),1);});

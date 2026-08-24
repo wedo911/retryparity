@@ -1,0 +1,36 @@
+name: RetryParity
+description: Audit first-success retry policy across AI evaluation arms
+author: wedo911
+branding:
+  icon: repeat
+  color: purple
+inputs:
+  log:
+    description: JSONL attempt log
+    required: true
+  max-attempts:
+    description: Declared total attempt cap
+    required: false
+    default: "3"
+  arms:
+    description: Optional comma-separated expected arms
+    required: false
+  fail-on-violation:
+    description: Fail on retry-policy violations
+    required: false
+    default: "true"
+runs:
+  using: composite
+  steps:
+    - name: Audit retry parity
+      shell: bash
+      env:
+        RETRY_LOG: ${{ inputs.log }}
+        RETRY_MAX: ${{ inputs['max-attempts'] }}
+        RETRY_ARMS: ${{ inputs.arms }}
+        RETRY_FAIL: ${{ inputs['fail-on-violation'] }}
+      run: |
+        args=("$RETRY_LOG" --max-attempts "$RETRY_MAX" --format github)
+        if [[ -n "$RETRY_ARMS" ]]; then args+=(--arms "$RETRY_ARMS"); fi
+        if [[ "$RETRY_FAIL" != "true" ]]; then args+=(--no-fail); fi
+        node "$GITHUB_ACTION_PATH/src/cli.js" "${args[@]}"
